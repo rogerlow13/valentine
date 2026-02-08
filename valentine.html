@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Be My Valentine?</title>
+<style>
+  :root{
+    --pink:#ff4d88;
+    --bg:#ffe6ef;
+    --card:#ffffffcc;
+    --text:#1f1f1f;
+    --ball:#2ecc71;
+  }
+  *{ box-sizing:border-box; }
+  body{ touch-action:none; }
+
+  body{
+    margin:0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial;
+    min-height:100vh;
+    display:grid;
+    place-items:center;
+    background: radial-gradient(900px 500px at 30% 10%, #fff, transparent),
+                linear-gradient(135deg, var(--bg), #fff);
+    overflow:hidden;
+    padding:24px;
+  }
+
+  .card{
+    width:min(820px, 94vw);
+    background:var(--card);
+    border:1px solid #fff;
+    border-radius:24px;
+    padding:28px;
+    box-shadow:0 18px 50px rgba(0,0,0,.12);
+    backdrop-filter: blur(10px);
+    position:relative;
+    z-index:2;
+  }
+
+  h1{ margin:0; font-size: clamp(28px, 4vw, 44px); line-height:1.05; color:var(--text); }
+  p{ margin:10px 0 0 0; opacity:.8; line-height:1.4; }
+  .name{ color:var(--pink); font-weight:900; }
+
+  .actions{
+    margin-top:18px;
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  button{
+    border:none;
+    border-radius:999px;
+    padding:14px 20px;
+    font-size:16px;
+    font-weight:900;
+    cursor:pointer;
+    transition: transform .12s ease, filter .12s ease;
+    user-select:none;
+  }
+  button:active{ transform: translateY(1px) scale(.99); }
+  .yes{
+    background: linear-gradient(135deg, #ff4d88, #ff8fb7);
+    color:#fff;
+    box-shadow:0 12px 24px rgba(255,77,136,.28);
+  }
+  .no{
+    background: rgba(0,0,0,.06);
+    border:1px solid rgba(0,0,0,.12);
+    color: rgba(0,0,0,.75);
+  }
+  .throw{
+    background: rgba(46, 204, 113, .12);
+    border:1px solid rgba(46, 204, 113, .35);
+    color:#1f1f1f;
+  }
+  .toggle{
+    background: rgba(0,0,0,.06);
+    border:1px solid rgba(0,0,0,.12);
+    color: rgba(0,0,0,.75);
+  }
+
+  .status{ margin-top:12px; font-size:14px; opacity:.9; min-height:22px; }
+  .tiny{ margin-top:6px; font-size:12px; opacity:.65; }
+
+  .arena{
+    margin-top:18px;
+    height:200px;
+    border-radius:18px;
+    border:1px dashed rgba(0,0,0,.14);
+    background: linear-gradient(180deg, rgba(255,255,255,.65), rgba(255,255,255,.20));
+    position:relative;
+    overflow:hidden;
+    touch-action:none;
+  }
+
+  .bubble{
+    position:absolute;
+    background:#fff;
+    padding:8px 10px;
+    border-radius:12px;
+    border:1px solid rgba(0,0,0,.10);
+    box-shadow:0 10px 20px rgba(0,0,0,.12);
+    font-size:13px;
+    font-weight:900;
+    z-index:10;
+    opacity:0;
+    transition: opacity .18s ease;
+    pointer-events:none;
+    max-width:380px;
+    line-height:1.25;
+  }
+  .bubble.show{ opacity:1; }
+
+  .pet{
+    position:absolute;
+    width:56px;
+    height:56px;
+    pointer-events:auto;
+    cursor:grab;
+    user-select:none;
+    transform-origin:center;
+    filter: drop-shadow(0 10px 18px rgba(0,0,0,.18));
+    transform: scaleX(var(--flip, 1));
+    touch-action:none;
+  }
+  .pet:active{ cursor:grabbing; }
+  .pet img{
+    width:100%;
+    height:auto;
+    display:block;
+    image-rendering: pixelated;
+    user-select:none;
+    -webkit-user-drag:none;
+    -webkit-touch-callout:none;
+  }
+
+  .ball{
+    position:absolute;
+    width:16px;
+    height:16px;
+    border-radius:999px;
+    background: #2ecc71;
+    box-shadow: 0 8px 18px rgba(46,204,113,.25);
+    cursor:grab;
+    user-select:none;
+    touch-action:none;
+  }
+  .ball:active{ cursor:grabbing; }
+</style>
+</head>
+<body>
+
+<main class="card">
+  <h1>Hey <span class="name" id="herName">Bababooboo</span>… will you be my Valentine?</h1>
+  <p>This is an official romantic request submitted by <span class="name" id="yourName">Roger</span>.</p>
+  <div class="tiny">Mini-game: throw the green ball. Pet stays on the ground and picks it up only after it lands. Drag pet/ball too.</div>
+
+  <div class="actions">
+    <button class="yes" id="yesBtn">Yes 💖</button>
+    <button class="no" id="noBtn">No 🙃</button>
+    <button class="throw" id="throwBtn">Throw ball 🟢</button>
+    <button class="toggle" id="togglePetBtn">Pet: <span id="petLabel">Dog 🐶</span></button>
+  </div>
+
+  <div class="arena" id="arena">
+    <div class="bubble" id="bubble">woof</div>
+
+    <div class="pet" id="pet" style="--flip:1;">
+      <img id="petImg" src="brown_idle_8fps.gif" alt="pet">
+    </div>
+
+    <div class="ball" id="ball" title="drag me"></div>
+  </div>
+
+  <div class="status" id="status"></div>
+</main>
+
+<script>
+  const params = new URLSearchParams(location.search);
+  const her = params.get("her") || "babyyyy";
+  const me  = params.get("me")  || "your manz";
+  document.getElementById("herName").textContent = her;
+  document.getElementById("yourName").textContent = me;
+
+  let petType = (params.get("pet") || "dog").toLowerCase();
+
+  const arena = document.getElementById("arena");
+  const pet = document.getElementById("pet");
+  const petImg = document.getElementById("petImg");
+  const ball = document.getElementById("ball");
+  const bubble = document.getElementById("bubble");
+  const status = document.getElementById("status");
+  const petLabel = document.getElementById("petLabel");
+
+  // DOG
+  const BROWN = {
+    idle: "brown_idle_8fps.gif",
+    lie:  "brown_lie_8fps.gif",
+    walk: "brown_walk_8fps.gif",
+    trot: "brown_walk_fast_8fps.gif",
+    run:  "brown_run_8fps.gif",
+    ball: "brown_with_ball_8fps.gif",
+    swipe:"brown_swipe_8fps.gif"
+  };
+  const RED = {
+    idle: "red_idle_8fps.gif",
+    lie:  "red_lie_8fps.gif",
+    walk: "red_walk_8fps.gif",
+    trot: "red_walk_fast_8fps.gif",
+    run:  "red_run_8fps.gif",
+    ball: "red_with_ball_8fps.gif",
+    swipe:"red_swipe_8fps.gif"
+  };
+
+  // PANDA
+  const PANDA = {
+    idle: "black_idle_8fps.gif",
+    lie:  "black_lie_8fps.gif",
+    walk: "black_walk_8fps.gif",
+    run:  "black_run_8fps.gif",
+    ball: "black_with_ball_8fps.gif",
+    swipe:"black_swipe_8fps.gif"
+  };
+
+  const PANDA_PLAY_MS = 1100;
+  const DOG_HOME_PLAY_MS = 900;
+
+  let accepted = false;
+  let angry = false;
+  let noCount = 0;
+
+  function clamp(v, min, max){ return Math.max(min, Math.min(max, v)); }
+  function rand(min, max){ return min + Math.random()*(max-min); }
+
+  function setFacing(dx){
+    const flip = dx < 0 ? -1 : 1;
+    pet.style.setProperty("--flip", flip);
+  }
+
+  function updatePetLabel(){
+    petLabel.textContent = (petType === "panda") ? "Panda 🐼" : "Dog 🐶";
+  }
+
+  function setPet(mode){
+    if (petType === "panda") {
+      petImg.src = PANDA[mode] || PANDA.idle;
+      return;
+    }
+    const set = angry ? RED : BROWN;
+    petImg.src = set[mode] || set.idle;
+  }
+
+  function say(text, ms=1600){
+    bubble.textContent = text;
+    bubble.classList.add("show");
+    clearTimeout(say._t);
+    say._t = setTimeout(()=>bubble.classList.remove("show"), ms);
+  }
+
+  const DOG_W = 56, DOG_H = 56;
+  const BALL_S = 16;
+
+  const GRAVITY = 0.55;
+  const AIR_DRAG = 0.995;
+  const BOUNCE = 0.72;
+  const GROUND_FRICTION = 0.86;
+
+  const petState = {
+    x: 16, y: 16,
+    vx: 0, vy: 0,
+    mode: "idle", // idle | wander | fetch | return | play
+    hasBall: false,
+    targetX: null, targetY: null,
+    playUntil: 0,
+    nextDecision: performance.now() + 900
+  };
+
+  const ballState = {
+    x: 120, y: 40,
+    vx: 0, vy: 0,
+    visible: true,
+    isHeld: false
+  };
+
+  // Reset everything (used when switching pets)
+  function resetScene(){
+    accepted = false;
+    angry = false;
+    noCount = 0;
+    status.textContent = "";
+    bubble.classList.remove("show");
+
+    const r = arena.getBoundingClientRect();
+
+    petState.x = 16;
+    petState.y = r.height - DOG_H;
+    petState.vx = 0;
+    petState.vy = 0;
+    petState.mode = "idle";
+    petState.hasBall = false;
+    petState.targetX = null;
+    petState.targetY = null;
+    petState.playUntil = 0;
+    petState.nextDecision = performance.now() + 800;
+
+    ballState.x = r.width * 0.7;
+    ballState.y = 10;
+    ballState.vx = 0;
+    ballState.vy = 0;
+    ballState.visible = true;
+    ballState.isHeld = false;
+
+    pet.style.setProperty("--flip", 1);
+    setPet("idle");
+    applyPositions();
+    bubbleNearPet();
+    say("throw the ball 🟢", 900);
+  }
+
+  function applyPositions(){
+    pet.style.left = petState.x + "px";
+    pet.style.top  = petState.y + "px";
+    ball.style.left = ballState.x + "px";
+    ball.style.top  = ballState.y + "px";
+    ball.style.display = ballState.visible ? "block" : "none";
+  }
+
+  function bubbleNearPet(){
+    bubble.style.left = (petState.x + 70) + "px";
+    bubble.style.top  = (petState.y - 6) + "px";
+  }
+
+  function placeInitial(){
+    const r = arena.getBoundingClientRect();
+    petState.x = 16;
+    petState.y = r.height - DOG_H;
+
+    ballState.x = r.width * 0.7;
+    ballState.y = 10;
+    ballState.vx = 0;
+    ballState.vy = 0;
+    ballState.visible = true;
+
+    applyPositions();
+    bubbleNearPet();
+  }
+
+  function makeDraggable(el, getXY, setXY, onDown, onUp){
+    let dragging = false;
+    let offsetX = 0, offsetY = 0;
+
+    el.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      el.setPointerCapture(e.pointerId);
+
+      const r = arena.getBoundingClientRect();
+      const {x,y} = getXY();
+      offsetX = e.clientX - (r.left + x);
+      offsetY = e.clientY - (r.top + y);
+      onDown?.();
+    });
+
+    el.addEventListener("pointermove", (e) => {
+      if (!dragging) return;
+
+      const r = arena.getBoundingClientRect();
+      const maxX = r.width  - (el === pet ? DOG_W : BALL_S);
+      const maxY = r.height - (el === pet ? DOG_H : BALL_S);
+
+      const x = clamp(e.clientX - r.left - offsetX, 0, maxX);
+      const y = clamp(e.clientY - r.top  - offsetY, 0, maxY);
+
+      setXY(x,y);
+      applyPositions();
+      bubbleNearPet();
+    });
+
+    el.addEventListener("pointerup", () => {
+      dragging = false;
+      onUp?.();
+    });
+  }
+
+  makeDraggable(
+    pet,
+    () => ({x: petState.x, y: petState.y}),
+    (x,y) => { petState.x = x; petState.y = y; },
+    () => {
+      petState.mode = "idle";
+      petState.nextDecision = performance.now() + 900;
+      setPet("idle");
+    }
+  );
+
+  makeDraggable(
+    ball,
+    () => ({x: ballState.x, y: ballState.y}),
+    (x,y) => {
+      ballState.x = x; ballState.y = y;
+      ballState.vx = 0; ballState.vy = 0;
+      ballState.visible = true;
+    },
+    () => { ballState.isHeld = true; },
+    () => {
+      ballState.isHeld = false;
+      startFetch();
+    }
+  );
+
+  function floorBallY(r){ return r.height - BALL_S; }
+
+  function ballHasLanded(r){
+    const fy = floorBallY(r);
+    return (
+      ballState.visible &&
+      ballState.y >= fy - 0.5 &&
+      Math.abs(ballState.vy) < 0.2
+    );
+  }
+
+  function nearBallOnGround(r){
+    if (!ballHasLanded(r)) return false;
+    const dx = (ballState.x - (DOG_W/3)) - petState.x;
+    return Math.abs(dx) < 16;
+  }
+
+  function throwBall(){
+    const r = arena.getBoundingClientRect();
+
+    ballState.visible = true;
+    ballState.x = clamp(petState.x + DOG_W - 10, 0, r.width - BALL_S);
+    ballState.y = clamp(petState.y + 18, 0, r.height - BALL_S);
+
+    const flip = parseFloat(getComputedStyle(pet).getPropertyValue("--flip")) || 1;
+    ballState.vx = flip * rand(3, 6);
+    ballState.vy = rand(-7, -4);
+
+    startFetch();
+  }
+
+  document.getElementById("throwBtn").addEventListener("click", () => {
+    throwBall();
+    say("BALL!!! 🟢", 900);
+  });
+
+  function startFetch(){
+    if (petState.hasBall) return;
+    if (!ballState.visible) return;
+    if (petState.mode === "play") return;
+    petState.mode = "fetch";
+  }
+
+  function dropBallHere(){
+    petState.hasBall = false;
+
+    const r = arena.getBoundingClientRect();
+    ballState.visible = true;
+    ballState.x = clamp(petState.x + DOG_W - 10, 0, r.width - BALL_S);
+    ballState.y = clamp(petState.y + 18, 0, r.height - BALL_S);
+    ballState.vx = 0;
+    ballState.vy = -2.2;
+
+    petState.mode = "idle";
+    petState.nextDecision = performance.now() + 700;
+
+    if (petType === "panda" && Math.random() < 0.45) setPet("lie");
+    else setPet("idle");
+  }
+
+  function dropBallAtHome(){
+    petState.hasBall = false;
+    const r = arena.getBoundingClientRect();
+
+    ballState.visible = true;
+    ballState.x = clamp(petState.x + DOG_W - 10, 0, r.width - BALL_S);
+    ballState.y = clamp(petState.y + 18, 0, r.height - BALL_S);
+    ballState.vx = rand(-1.2, 1.2);
+    ballState.vy = -2.6;
+
+    petState.mode = "idle";
+    petState.nextDecision = performance.now() + 700;
+
+    if (petType === "dog" && Math.random() < 0.35) setPet("lie");
+    else setPet("idle");
+  }
+
+  function grabBall(){
+    ballState.visible = false;
+    petState.hasBall = true;
+
+    if (petType === "panda") {
+      setPet("ball");
+      say(angry ? "MINE 😡" : "hehe 😌", 900);
+      petState.mode = "play";
+      petState.playUntil = performance.now() + PANDA_PLAY_MS;
+      return;
+    }
+
+    setPet("ball");
+    say(angry ? "MINE 😡" : "got it! 🐾", 900);
+
+    const r = arena.getBoundingClientRect();
+    petState.mode = "return";
+    petState.targetX = 16;
+    petState.targetY = r.height - DOG_H;
+  }
+
+  function hop(){
+    const baseY = petState.y;
+    const t0 = performance.now();
+    const dur = 380;
+
+    function anim(t){
+      const p = Math.min(1, (t - t0) / dur);
+      const jump = Math.sin(p * Math.PI) * 18;
+      petState.y = baseY - jump;
+      applyPositions();
+      bubbleNearPet();
+      if (p < 1) requestAnimationFrame(anim);
+      else petState.y = baseY;
+    }
+    requestAnimationFrame(anim);
+  }
+
+  function decideNext(){
+    const now = performance.now();
+    petState.nextDecision = now + (700 + Math.random()*1200);
+
+    if (petState.mode === "fetch" || petState.mode === "return" || petState.mode === "play") return;
+
+    const roll = Math.random();
+    const idleChance = (petType === "panda") ? 0.68 : 0.55;
+
+    if (roll < idleChance) {
+      petState.mode = "idle";
+      if (Math.random() < 0.35) setPet("lie");
+      else setPet("idle");
+      petState.vx = 0;
+      return;
+    }
+
+    petState.mode = "wander";
+    const dir = Math.random() < 0.5 ? -1 : 1;
+
+    const base = (petType === "panda") ? 0.9 : 1.6;
+    petState.vx = dir * (angry ? base * 1.5 : base);
+
+    setPet("walk");
+  }
+
+  function step(){
+    const r = arena.getBoundingClientRect();
+
+    if (ballState.visible && !ballState.isHeld) {
+      ballState.vy += GRAVITY;
+      ballState.x += ballState.vx;
+      ballState.y += ballState.vy;
+
+      ballState.vx *= AIR_DRAG;
+
+      if (ballState.x <= 0) { ballState.x = 0; ballState.vx *= -BOUNCE; }
+      if (ballState.x >= r.width - BALL_S) { ballState.x = r.width - BALL_S; ballState.vx *= -BOUNCE; }
+
+      const fy = floorBallY(r);
+      if (ballState.y >= fy) {
+        ballState.y = fy;
+        ballState.vy *= -BOUNCE;
+        ballState.vx *= GROUND_FRICTION;
+
+        if (Math.abs(ballState.vy) < 0.9) ballState.vy = 0;
+        if (Math.abs(ballState.vx) < 0.08) ballState.vx = 0;
+      }
+
+      if (ballState.y <= 0) { ballState.y = 0; ballState.vy *= -BOUNCE; }
+    }
+
+    if (performance.now() > petState.nextDecision) decideNext();
+
+    const floorY = r.height - DOG_H;
+
+    if (petState.mode === "wander") {
+      petState.x += petState.vx;
+      if (petState.x <= 0 || petState.x >= r.width - DOG_W) petState.vx *= -1;
+      petState.x = clamp(petState.x, 0, r.width - DOG_W);
+      petState.y = floorY;
+      setFacing(petState.vx);
+
+      if (Math.abs(petState.vx) > 0.2) setPet("walk");
+    }
+
+    if (petState.mode === "fetch") {
+      if (!ballState.visible) {
+        petState.mode = "idle";
+        if (Math.random() < 0.35) setPet("lie");
+        else setPet("idle");
+      } else {
+        petState.y = floorY;
+
+        const tx = ballState.x - (DOG_W / 3);
+        const dx = tx - petState.x;
+
+        const chaseSpeed = angry ? 3.2 : 2.6;
+        const stepX = Math.sign(dx) * Math.min(Math.abs(dx), chaseSpeed);
+
+        petState.x = clamp(petState.x + stepX, 0, r.width - DOG_W);
+        setFacing(dx);
+        setPet("run");
+
+        if (!petState.hasBall && nearBallOnGround(r)) grabBall();
+      }
+    }
+
+    if (petState.mode === "play") {
+      petState.y = floorY;
+      setPet("ball");
+
+      if (petType === "panda" && performance.now() >= petState.playUntil) dropBallHere();
+    }
+
+    if (petState.mode === "return") {
+      const dx = petState.targetX - petState.x;
+      const dy = petState.targetY - petState.y;
+      const dist = Math.hypot(dx, dy) || 1;
+
+      const returnSpeed = angry ? 2.7 : 2.2;
+      petState.x += (dx / dist) * returnSpeed;
+      petState.y += (dy / dist) * returnSpeed;
+
+      petState.x = clamp(petState.x, 0, r.width - DOG_W);
+      petState.y = clamp(petState.y, 0, floorY);
+
+      setFacing(dx);
+      setPet("trot");
+
+      if (dist < 10) {
+        petState.mode = "play";
+        petState.playUntil = performance.now() + DOG_HOME_PLAY_MS;
+        setPet("ball");
+
+        const endAt = petState.playUntil;
+        const check = () => {
+          if (petState.mode !== "play") return;
+          if (performance.now() >= endAt) {
+            petState.mode = "idle";
+            dropBallAtHome();
+            say(angry ? "fine 😤" : "again again!", 900);
+            return;
+          }
+          requestAnimationFrame(check);
+        };
+        requestAnimationFrame(check);
+      }
+    }
+
+    if (petState.mode === "idle") petState.y = floorY;
+
+    applyPositions();
+    bubbleNearPet();
+    requestAnimationFrame(step);
+  }
+
+  pet.addEventListener("mouseenter", () => {
+    if (!accepted) say("I won’t let you touch unless you promise you go on a date with papa.", 2200);
+    else say("Now you can touch me 😌", 1400);
+  });
+
+  pet.addEventListener("click", () => {
+    if (!accepted) {
+      setPet("swipe");
+      say("NO TOUCHY 😤 Click Yes first.", 1500);
+      setTimeout(()=>setPet("idle"), 500);
+    } else {
+      setPet("swipe");
+      say("pat pat 🐾💗", 1200);
+      setTimeout(()=>setPet("idle"), 450);
+    }
+  });
+
+  document.getElementById("yesBtn").addEventListener("click", () => {
+    accepted = true;
+    angry = false;
+    status.textContent = `✅ Approved. Happy Valentine’s, ${her}. I love you. - ${me}`;
+    say("YAYYY!!! 💖", 1400);
+    hop();
+    setPet("walk");
+    petState.mode = "wander";
+    petState.nextDecision = performance.now() + 600;
+  });
+
+  document.getElementById("noBtn").addEventListener("click", () => {
+    if (accepted) { say("Too late 😌", 900); return; }
+    angry = true;
+    noCount++;
+    status.textContent = "🔥 Doggo's mad!!";
+
+    const lines = ["EXCUSE ME??? 😡","try again 😤","that button is suspicious 👀","last warning, hooman 😈"];
+    say(lines[Math.min(noCount - 1, lines.length - 1)], 1100);
+
+    setPet("run");
+    startFetch();
+  });
+
+  // Toggle pet button: FULL RESET each time
+  document.getElementById("togglePetBtn").addEventListener("click", () => {
+    petType = (petType === "dog") ? "panda" : "dog";
+    updatePetLabel();
+    resetScene();
+    say(petType === "panda" ? "panda mode 🐼" : "dog mode 🐶", 900);
+  });
+
+  updatePetLabel();
+  placeInitial();
+  setPet("idle");
+  say("throw the ball 🟢", 1200);
+  requestAnimationFrame(step);
+
+  // Optional: ensure proper layout after resize
+  window.addEventListener("resize", () => {
+    // keep pet on floor and ball in bounds
+    const r = arena.getBoundingClientRect();
+    petState.x = clamp(petState.x, 0, r.width - DOG_W);
+    petState.y = r.height - DOG_H;
+
+    ballState.x = clamp(ballState.x, 0, r.width - BALL_S);
+    ballState.y = clamp(ballState.y, 0, r.height - BALL_S);
+
+    applyPositions();
+    bubbleNearPet();
+  });
+</script>
+</body>
+</html>
+
+
+
+
